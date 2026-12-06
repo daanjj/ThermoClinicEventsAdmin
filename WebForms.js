@@ -47,7 +47,7 @@ function doPost(e) {
   const email = webformsClean(p.email, 200).toLowerCase();
   const club = webformsClean(p.club, 150);
   const location = webformsClean(p.location, 100);
-  const count = webformsClean(p.count, 6).replace(/[^0-9]/g, '');
+  const count = webformsClean(p.count, 40);   // free text, e.g. "10?" or "about 15"
   const lang = webformsClean(p.lang, 5);
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return webformsJson({ ok: false, error: 'invalid' });
@@ -59,7 +59,7 @@ function doPost(e) {
   if (cache.get(key)) return webformsJson({ ok: true });
 
   const row = p.type === 'groep'
-    ? [new Date(), name, email, club, count ? Number(count) : '', lang]
+    ? [new Date(), name, email, club, count, lang]
     : [new Date(), name, email, location, lang];
 
   const lock = LockService.getScriptLock();
