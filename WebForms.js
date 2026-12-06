@@ -8,9 +8,9 @@
 // (thermoclinics-site/apps-script/).
 //
 // One tab per form, created automatically on the first submission:
-//   - "Wachtlijst":       Tijdstip, Naam, E-mail, Voorkeurslocatie, Taal
+//   - "Wachtlijst":       Tijdstip, Naam, E-mail, Voorkeurslocatie, Taal, Telefoonnr
 //   - "Groepsaanvragen":  Tijdstip, Naam, E-mail, Club of organisatie, Aantal deelnemers, Taal,
-//                         Voorkeurslocatie
+//                         Voorkeurslocatie, Telefoonnr
 // A column added here later (always at the end) gets its header in an existing tab automatically.
 // Each group request sends an email to WEBFORMS_NOTIFY_EMAIL, from EMAIL_SENDER_ALIAS
 // when available; replying goes straight to the requester.
@@ -26,12 +26,12 @@ const WEBFORMS_NOTIFY_EMAIL = 'info@thermoclinics.nl';
 const WEBFORMS = {
   wachtlijst: {
     tab: 'Wachtlijst',
-    headers: ['Tijdstip', 'Naam', 'E-mail', 'Voorkeurslocatie', 'Taal'],
+    headers: ['Tijdstip', 'Naam', 'E-mail', 'Voorkeurslocatie', 'Taal', 'Telefoonnr'],
   },
   groep: {
     tab: 'Groepsaanvragen',
     headers: ['Tijdstip', 'Naam', 'E-mail', 'Club of organisatie', 'Aantal deelnemers', 'Taal',
-      'Voorkeurslocatie'],
+      'Voorkeurslocatie', 'Telefoonnr'],
   },
 };
 
@@ -78,8 +78,8 @@ const WEBFORMS_CONFIRM_MAIL = {
       body: 'Merci pour ta demande de ThermoClinic pour ton groupe. Nous te contacterons d\'ici '
         + 'quelques jours ouvrables pour convenir d\'une date, d\'un horaire et d\'un lieu.',
       details: ['Club ou organisation : {club}', 'Nombre de participants : {count}', 'Lieu préféré : {location}'],
-      reply: 'Tu veux ajouter quelque chose, comme une date ou un lieu de préférence ? Réponds simplement à cet e-mail.',
-      replyWithLocation: 'Tu veux ajouter quelque chose, comme une date préférée ? Réponds simplement à cet e-mail.',
+      reply: 'Tu veux ajouter quelque chose, comme une date ou un lieu de préférence ? Réponds simplement à ce courriel.',
+      replyWithLocation: 'Tu veux ajouter quelque chose, comme une date préférée ? Réponds simplement à ce courriel.',
       bye: 'Sportivement,\nThermoClinics',
     },
   },
@@ -114,7 +114,7 @@ const WEBFORMS_CONFIRM_MAIL = {
         + 'en priorité dès que de nouvelles ThermoClinics ouvertes seront programmées.',
       details: ['Ton lieu préféré : {location}'],
       agenda: 'Les dates déjà programmées sont sur https://thermoclinics.nl/fr/#data',
-      reply: 'Une question, ou tu veux être retiré(e) de la liste ? Réponds simplement à cet e-mail.',
+      reply: 'Une question, ou tu veux être retiré(e) de la liste ? Réponds simplement à ce courriel.',
       bye: 'Sportivement,\nThermoClinics',
     },
   },
@@ -137,6 +137,9 @@ function doPost(e) {
   const email = webformsClean(p.email, 200).toLowerCase();
   const club = webformsClean(p.club, 150);
   const location = webformsClean(p.location, 100);
+  // Stored as text, so Sheets keeps a leading 0 or + ("0612345678", "+31 6...").
+  const phone = webformsClean(p.phone, 30);
+  const phoneCell = phone ? "'" + phone : '';
   const count = webformsClean(p.count, 40);   // free text, e.g. "10?" or "about 15"
   const lang = webformsClean(p.lang, 5);
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -149,8 +152,8 @@ function doPost(e) {
   if (cache.get(key)) return webformsJson({ ok: true });
 
   const row = p.type === 'groep'
-    ? [new Date(), name, email, club, count, lang, location]
-    : [new Date(), name, email, location, lang];
+    ? [new Date(), name, email, club, count, lang, location, phoneCell]
+    : [new Date(), name, email, location, lang, phoneCell];
 
   const lock = LockService.getScriptLock();
   try {
@@ -187,6 +190,7 @@ function doPost(e) {
         'Nieuwe aanvraag via de website:\n\n'
           + 'Naam: ' + name + '\n'
           + 'E-mail: ' + email + '\n'
+          + 'Telefoonnummer: ' + (phone || '-') + '\n'
           + 'Club of organisatie: ' + (club || '-') + '\n'
           + 'Aantal deelnemers: ' + (count || '-') + '\n'
           + 'Voorkeurslocatie: ' + (location || '-') + '\n'
