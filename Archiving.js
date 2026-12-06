@@ -496,7 +496,12 @@ function archiveOldClinics(isManualTrigger) {
       return;
     }
 
-    // Append archived clinics to the archive sheet
+    // Append archived clinics to the archive sheet (add columns first if the archive is narrower than Data clinics)
+    const missingColumns = clinicsToArchive[0].length - archiveSheet.getMaxColumns();
+    if (missingColumns > 0) {
+      archiveSheet.insertColumnsAfter(archiveSheet.getMaxColumns(), missingColumns);
+      logMessage(`${missingColumns} kolom(men) toegevoegd aan '${ARCHIVE_SHEET_NAME}'.`);
+    }
     archiveSheet.getRange(archiveSheet.getLastRow() + 1, 1, numArchived, clinicsToArchive[0].length).setValues(clinicsToArchive);
     logMessage(`${numArchived} clinics verplaatst naar '${ARCHIVE_SHEET_NAME}'.`);
 

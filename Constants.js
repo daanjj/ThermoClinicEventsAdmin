@@ -49,6 +49,14 @@ const BOOKED_SEATS_COLUMN_INDEX = 5;
 const TYPE_COLUMN_INDEX = 6;
 const DATA_CLINICS_START_ROW = 2;
 
+// Protected header row of the "Data clinics" sheet (A1..N1). Edits to these cells are reverted automatically.
+// M and N hold the contact person for closed (besloten) clinics.
+const DATA_CLINICS_HEADERS = [
+  'Datum', 'Tijdstip', 'Locatie', 'Maximum aantal deelnemers', 'Aantal boekingen', 'Type',
+  'Instructeur 1', 'Instructeur 2', 'Instructeur 3', 'Calendar Event ID', 'Event Folder ID',
+  'Dropdown', 'Naam contactpersoon', 'Mail contactpersoon'
+];
+
 const DATE_FORMAT_YYYYMMDD = 'yyyyMMdd';
 const FORMATTING_TIME_ZONE = Session.getScriptTimeZone();
 
