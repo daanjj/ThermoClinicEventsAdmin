@@ -42,6 +42,9 @@ const WEBFORMS_CONFIRM = { wachtlijst: true, groep: true };
 // mail from info@ to many addresses. Signups beyond this are still stored.
 const WEBFORMS_CONFIRM_DAILY_MAX = 100;
 
+// Script property that holds today's count of confirmation emails.
+const WEBFORMS_CONFIRM_COUNT_PROP = 'WEBFORMS_CONFIRM_COUNT';
+
 // Texts of the confirmation emails. {name}, {location}, {club} and {count} are filled in;
 // a details line is left out when its value is empty or doesn't look plain.
 const WEBFORMS_CONFIRM_MAIL = {
@@ -217,14 +220,27 @@ function doGet() {
 // links or other text from our address.
 function webformsSendConfirmation(type, email, lang, values) {
   try {
-    const cache = CacheService.getScriptCache();
-    const dayKey = 'webforms:confirm:' + Utilities.formatDate(new Date(), 'Europe/Amsterdam', 'yyyyMMdd');
-    const sent = Number(cache.get(dayKey) || 0);
+    // The count is kept in a script property as "yyyyMMdd:count" (Amsterdam date), so it
+    // lasts the whole day and starts again at midnight. The cache can't do this: its
+    // entries expire after at most 6 hours.
+    const today = Utilities.formatDate(new Date(), 'Europe/Amsterdam', 'yyyyMMdd');
+    const props = PropertiesService.getScriptProperties();
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    let sent;
+    try {
+      const stored = (props.getProperty(WEBFORMS_CONFIRM_COUNT_PROP) || '').split(':');
+      sent = stored[0] === today ? Number(stored[1]) || 0 : 0;
+      if (sent < WEBFORMS_CONFIRM_DAILY_MAX) {
+        props.setProperty(WEBFORMS_CONFIRM_COUNT_PROP, today + ':' + (sent + 1));
+      }
+    } finally {
+      lock.releaseLock();
+    }
     if (sent >= WEBFORMS_CONFIRM_DAILY_MAX) {
       logMessage(`WebForms WAARSCHUWING: daglimiet bevestigingsmails bereikt, geen mail aan ${email}`);
       return;
     }
-    cache.put(dayKey, String(sent + 1), 6 * 60 * 60);
 
     const texts = WEBFORMS_CONFIRM_MAIL[type];
     const m = texts[lang] || texts.nl;
