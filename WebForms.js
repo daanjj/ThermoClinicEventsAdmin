@@ -1,22 +1,22 @@
 // --- WebForms.js ---
 //
-// Ontvangt de twee formulieren op thermoclinics.nl (wachtlijst en groepsaanvraag)
-// en zet ze in de centrale Sheet waaraan dit script gebonden is.
-// Hoort in het ThermoClinicEventsAdmin-project, naast Constants.js en Utils.js;
-// gebruikt EMAIL_SENDER_ALIAS, FALLBACK_EMAIL_SENDER_NAME, logMessage en flushLogs daaruit.
-// Installeren en publiceren als web-app: zie LEES-MIJ.md in deze map
+// Receives the two forms on thermoclinics.nl (waiting list and group request)
+// and adds them to the central Sheet this script is bound to.
+// Belongs in the ThermoClinicEventsAdmin project, next to Constants.js and Utils.js;
+// uses EMAIL_SENDER_ALIAS, FALLBACK_EMAIL_SENDER_NAME, logMessage and flushLogs from there.
+// Setup and deployment as a web app: see README.md in this folder
 // (thermoclinics-site/apps-script/).
 //
-// Per formulier een eigen tabblad, dat bij de eerste inzending vanzelf wordt aangemaakt:
+// One tab per form, created automatically on the first submission:
 //   - "Wachtlijst":       Tijdstip, Naam, E-mail, Voorkeurslocatie, Taal
 //   - "Groepsaanvragen":  Tijdstip, Naam, E-mail, Club of organisatie, Aantal deelnemers, Taal
-// Bij elke groepsaanvraag gaat er een mail naar WEBFORMS_NOTIFY_EMAIL, verstuurd vanaf
-// EMAIL_SENDER_ALIAS; "Beantwoorden" gaat direct naar de aanvrager.
+// Each group request sends an email to WEBFORMS_NOTIFY_EMAIL, from EMAIL_SENDER_ALIAS
+// when available; replying goes straight to the requester.
 //
-// Alle namen in dit bestand (behalve doPost en doGet, die Google voorschrijft) beginnen met
-// WEBFORMS of webforms, zodat ze niet botsen met de rest van het project.
+// All names in this file (except doPost and doGet, which Google requires) start with
+// WEBFORMS or webforms, so they don't clash with the rest of the project.
 
-// Wie een mail krijgt bij een groepsaanvraag. Leeg ('') = geen mail.
+// Who gets an email for each group request. Empty ('') = no email.
 const WEBFORMS_NOTIFY_EMAIL = 'info@thermoclinics.nl';
 
 const WEBFORMS = {
@@ -30,8 +30,8 @@ const WEBFORMS = {
   },
 };
 
-// Minimaal aantal milliseconden tussen het laden van de pagina en versturen.
-// Sneller dan dit is vrijwel altijd een bot.
+// Minimum milliseconds between loading the page and submitting.
+// Anything faster is almost always a bot.
 const WEBFORMS_MIN_FILL_MS = 3000;
 
 function doPost(e) {
@@ -39,8 +39,8 @@ function doPost(e) {
   const form = WEBFORMS[p.type];
   if (!form) return webformsJson({ ok: false, error: 'type' });
 
-  // Spam: het verborgen veld "website" is ingevuld, of het formulier is te
-  // snel verstuurd. Doe alsof het gelukt is, zodat een bot niets leert.
+  // Spam: the hidden "website" field is filled in, or the form was sent too
+  // quickly. Pretend it worked, so a bot learns nothing.
   if (p.website || !(Number(p.t) >= WEBFORMS_MIN_FILL_MS)) return webformsJson({ ok: true });
 
   const name = webformsClean(p.name, 100);
@@ -53,7 +53,7 @@ function doPost(e) {
     return webformsJson({ ok: false, error: 'invalid' });
   }
 
-  // Dezelfde inzending (formulier + e-mail) binnen 10 minuten maar één keer opslaan.
+  // Store the same submission (form + email) only once within 10 minutes.
   const cache = CacheService.getScriptCache();
   const key = 'webforms:' + p.type + ':' + email;
   if (cache.get(key)) return webformsJson({ ok: true });
@@ -100,7 +100,7 @@ function doPost(e) {
         options
       );
     } catch (err) {
-      // De aanvraag staat al in de Sheet; een mislukte melding mag de bezoeker niet storen.
+      // The request is already in the Sheet; a failed notification must not bother the visitor.
       logMessage(`WebForms WAARSCHUWING: melding groepsaanvraag (${email}) niet verstuurd: ${err}`);
     }
   }
@@ -110,7 +110,7 @@ function doPost(e) {
   return webformsJson({ ok: true });
 }
 
-// Openen van de web-app-link in de browser: laat alleen zien dat hij werkt.
+// Opening the web app URL in a browser: just shows that it works.
 function doGet() {
   return ContentService.createTextOutput('ThermoClinics formulieren: actief.');
 }
@@ -119,7 +119,7 @@ function webformsClean(value, max) {
   return String(value || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
 }
 
-// Tekst die met = + - of @ begint, zou Sheets als formule kunnen lezen.
+// Text starting with = + - or @ could be read as a formula by Sheets.
 function webformsSafeCell(value) {
   return (typeof value === 'string' && /^[=+\-@]/.test(value)) ? "'" + value : value;
 }
@@ -128,4 +128,3 @@ function webformsJson(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
-
